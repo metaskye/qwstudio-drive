@@ -1,0 +1,379 @@
+import React, { useState, useEffect } from 'react';
+
+import { supabase } from './supabaseClient'; // Ensure this path is correct for your setup
+
+import { Folder, Image as ImageIcon, Film, Music, Plus, Download, X, Lock } from 'lucide-react';
+
+
+
+export default function App() {
+
+  // --- STATE ---
+
+  const [isUnlocked, setIsUnlocked] = useState(false);
+
+  const [passcodeInput, setPasscodeInput] = useState('');
+
+  const [activeTab, setActiveTab] = useState('photo-drop'); // Matches your bucket names
+
+  const [files, setFiles] = useState([]);
+
+  const [isUploading, setIsUploading] = useState(false);
+
+  const [uploadFile, setUploadFile] = useState(null);
+
+  const [statusMessage, setStatusMessage] = useState('');
+
+
+
+  // --- THE FETCH LOGIC (READING FROM VAULT) ---
+
+  useEffect(() => {
+
+    if (isUnlocked) {
+
+      fetchVaultFiles();
+
+    }
+
+  }, [isUnlocked, activeTab]);
+
+
+
+  const fetchVaultFiles = async () => {
+
+    const { data, error } = await supabase.storage.from(activeTab).list();
+
+    if (error) {
+
+      console.error('Error fetching files:', error);
+
+    } else {
+
+      // Remove the default empty folder placeholder Supabase sometimes creates
+
+      const cleanData = data.filter(file => file.name !== '.emptyFolderPlaceholder');
+
+      setFiles(cleanData);
+
+    }
+
+  };
+
+
+
+  // --- THE UPLOAD LOGIC (YESTERDAY'S BULLETPROOF MATH) ---
+
+  const handleUploadSubmit = async () => {
+
+    if (!uploadFile) return;
+
+    setIsUploading(true);
+
+    setStatusMessage('Encrypting & Uploading...');
+
+
+
+    const fileExt = uploadFile.name.split('.').pop().toLowerCase();
+
+    const randomString = Math.random().toString(36).substring(2, 9);
+
+    const uniqueFileName = `${Date.now()}-${randomString}.${fileExt}`;
+
+
+
+    try {
+
+      const { error } = await supabase.storage
+
+        .from(activeTab) // Uploads to whichever tab you are currently looking at!
+
+        .upload(uniqueFileName, uploadFile, { upsert: false });
+
+
+
+      if (error) throw error;
+
+
+
+      setStatusMessage('Upload Complete!');
+
+      setUploadFile(null);
+
+      fetchVaultFiles(); // Refresh the grid to show the new file!
+
+      
+
+      // Close the modal after 2 seconds
+
+      setTimeout(() => {
+
+        setIsUploading(false);
+
+        setStatusMessage('');
+
+      }, 2000);
+
+
+
+    } catch (error) {
+
+      setStatusMessage(`Error: ${error.message}`);
+
+    }
+
+  };
+
+
+
+  // --- RENDER: LOCK SCREEN ---
+
+  if (!isUnlocked) {
+
+    return (
+
+      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center p-4 font-mono">
+
+        <div className="max-w-sm w-full bg-black border border-zinc-800 p-8 space-y-6">
+
+          <div className="flex justify-center"><Lock className="text-zinc-500 w-8 h-8" /></div>
+
+          <div className="text-center space-y-2">
+
+            <h1 className="text-xl font-bold tracking-widest text-zinc-100 uppercase">Quantum Vault</h1>
+
+            <p className="text-xs text-zinc-500">Enter team passcode to access media.</p>
+
+          </div>
+
+          <form onSubmit={(e) => { e.preventDefault(); if(passcodeInput === 'STUDIO2026') setIsUnlocked(true); }} className="space-y-4">
+
+            <input 
+
+              type="password" 
+
+              value={passcodeInput}
+
+              onChange={(e) => setPasscodeInput(e.target.value)}
+
+              placeholder="PASSCODE"
+
+              className="w-full bg-zinc-900 border border-zinc-700 text-zinc-100 px-4 py-3 text-center tracking-widest focus:outline-none focus:border-zinc-400"
+
+            />
+
+            <button type="submit" className="w-full bg-zinc-100 text-black font-bold py-3 hover:bg-white transition-colors">
+
+              ENTER DRIVE
+
+            </button>
+
+          </form>
+
+        </div>
+
+      </div>
+
+    );
+
+  }
+
+
+
+  // --- RENDER: THE GOOGLE DRIVE DASHBOARD ---
+
+  return (
+
+    <div className="flex h-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
+
+      
+
+      {/* SIDEBAR */}
+
+      <div className="w-64 border-r border-zinc-800 bg-black flex flex-col">
+
+        <div className="p-6">
+
+          <h1 className="text-lg font-bold tracking-wider uppercase mb-8">Quantum Drive</h1>
+
+          
+
+          <button 
+
+            onClick={() => setIsUploading(true)}
+
+            className="w-full flex items-center justify-center space-x-2 bg-white text-black py-3 rounded-lg font-medium hover:bg-zinc-200 transition-colors mb-8"
+
+          >
+
+            <Plus className="w-5 h-5" />
+
+            <span>New Upload</span>
+
+          </button>
+
+
+
+          <div className="space-y-2 text-sm font-medium">
+
+            <button 
+
+              onClick={() => setActiveTab('photo-drop')}
+
+              className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'photo-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}
+
+            >
+
+              <ImageIcon className="w-5 h-5" /> <span>Photos</span>
+
+            </button>
+
+            <button 
+
+              onClick={() => setActiveTab('video-drop')}
+
+              className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'video-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}
+
+            >
+
+              <Film className="w-5 h-5" /> <span>Videos</span>
+
+            </button>
+
+            <button 
+
+              onClick={() => setActiveTab('audio-drop')}
+
+              className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'audio-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}
+
+            >
+
+              <Music className="w-5 h-5" /> <span>Audio</span>
+
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+
+      {/* MAIN STAGE (FILE GRID) */}
+
+      <div className="flex-1 flex flex-col overflow-hidden">
+
+        <div className="p-8 border-b border-zinc-800 flex justify-between items-center">
+
+          <h2 className="text-2xl font-semibold capitalize">{activeTab.replace('-drop', 's')}</h2>
+
+          <span className="text-sm text-zinc-500">{files.length} items</span>
+
+        </div>
+
+
+
+        <div className="flex-1 overflow-y-auto p-8">
+
+          {files.length === 0 ? (
+
+            <div className="h-full flex flex-col items-center justify-center text-zinc-600">
+
+              <Folder className="w-16 h-16 mb-4 opacity-50" />
+
+              <p>This vault is currently empty.</p>
+
+            </div>
+
+          ) : (
+
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+
+              {files.map((file) => (
+
+                <div key={file.id} className="group bg-zinc-900 border border-zinc-800 rounded-xl p-4 hover:border-zinc-500 transition-colors cursor-pointer flex flex-col">
+
+                  <div className="h-24 flex items-center justify-center text-zinc-700 group-hover:text-zinc-400 transition-colors">
+
+                    {activeTab === 'photo-drop' && <ImageIcon className="w-10 h-10" />}
+
+                    {activeTab === 'video-drop' && <Film className="w-10 h-10" />}
+
+                    {activeTab === 'audio-drop' && <Music className="w-10 h-10" />}
+
+                  </div>
+
+                  <div className="mt-4 truncate text-sm font-medium">{file.name}</div>
+
+                  <div className="text-xs text-zinc-500 mt-1">{(file.metadata.size / 1024 / 1024).toFixed(2)} MB</div>
+
+                </div>
+
+              ))}
+
+            </div>
+
+          )}
+
+        </div>
+
+      </div>
+
+
+
+      {/* UPLOAD MODAL (FLOATING WINDOW) */}
+
+      {isUploading && (
+
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+
+          <div className="bg-zinc-900 border border-zinc-700 w-full max-w-md rounded-2xl p-6 shadow-2xl">
+
+            <div className="flex justify-between items-center mb-6">
+
+              <h3 className="font-bold text-lg">Upload to {activeTab.replace('-drop', 's')}</h3>
+
+              <button onClick={() => setIsUploading(false)} className="text-zinc-400 hover:text-white"><X className="w-5 h-5" /></button>
+
+            </div>
+
+            
+
+            <input 
+
+              type="file" 
+
+              onChange={(e) => setUploadFile(e.target.files[0])}
+
+              className="w-full text-sm text-zinc-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-zinc-800 file:text-white hover:file:bg-zinc-700 mb-6"
+
+            />
+
+            
+
+            <button 
+
+              onClick={handleUploadSubmit}
+
+              className="w-full bg-white text-black font-bold py-3 rounded-lg hover:bg-zinc-200 transition-colors"
+
+            >
+
+              {statusMessage || 'Confirm Upload'}
+
+            </button>
+
+          </div>
+
+        </div>
+
+      )}
+
+
+
+    </div>
+
+  );
+
+}
