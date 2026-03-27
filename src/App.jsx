@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
-import { Folder, Image as ImageIcon, Film, Music, FileText, Plus, X, Lock, Download, LogOut } from 'lucide-react';
+import { 
+  Folder, Image as ImageIcon, Film, Music, FileText, 
+  Plus, X, Lock, Download, LogOut, Trash2, GripHorizontal 
+} from 'lucide-react';
+import mammoth from 'mammoth'; // Added mammoth for Word docs
 
 export default function App() {
   // --- AUTH STATE ---
@@ -17,6 +21,15 @@ export default function App() {
   const [uploadFile, setUploadFile] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+
+  // --- 2D RESIZING STATE ---
+  const [previewWidth, setPreviewWidth] = useState(384); 
+  const [previewHeight, setPreviewHeight] = useState(250); 
+  const [isResizingX, setIsResizingX] = useState(false);
+  const [isResizingY, setIsResizingY] = useState(false);
+  
+  // --- ADDED: DOC PREVIEW STATE ---
+  const [docHTML, setDocHTML] = useState('');
 
   // --- AUTH LOGIC ---
   useEffect(() => {
@@ -53,6 +66,29 @@ export default function App() {
     await supabase.auth.signOut();
   };
 
+  // --- RESIZER LOGIC ---
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (isResizingX) {
+        const newWidth = window.innerWidth - e.clientX;
+        if (newWidth > 300 && newWidth < window.innerWidth * 0.8) setPreviewWidth(newWidth);
+      }
+      if (isResizingY) {
+        setPreviewHeight(prev => Math.max(150, prev + e.movementY));
+      }
+    };
+    const handleMouseUp = () => { setIsResizingX(false); setIsResizingY(false); };
+    
+    if (isResizingX || isResizingY) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizingX, isResizingY]);
+
   // --- THE FETCH LOGIC ---
   useEffect(() => {
     if (session) {
@@ -69,6 +105,19 @@ export default function App() {
       const cleanData = data.filter(file => file.name !== '.emptyFolderPlaceholder');
       cleanData.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       setFiles(cleanData);
+    }
+  };
+
+  // --- DELETE LOGIC ---
+  const handleDelete = async () => {
+    if (!selectedFile || !window.confirm("Delete this file permanently?")) return;
+    
+    const { error } = await supabase.storage.from(activeTab).remove([selectedFile.name]);
+    if (!error) {
+      setSelectedFile(null);
+      fetchVaultFiles(activeTab);
+    } else {
+      alert("Error deleting file: " + error.message);
     }
   };
 
@@ -118,6 +167,42 @@ export default function App() {
     const { data } = supabase.storage.from(activeTab).getPublicUrl(fileName);
     return data.publicUrl;
   };
+
+  // --- ADDED: DIRECT DOWNLOAD LOGIC ---
+  const triggerDownload = async (fileName) => {
+    const url = getFileUrl(fileName);
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', fileName);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+    } catch (err) {
+      console.error("Download failed", err);
+    }
+  };
+
+  // --- ADDED: DOCUMENT PREVIEW RENDERER ---
+  useEffect(() => {
+    if (selectedFile && activeTab === 'doc-drop') {
+      const url = getFileUrl(selectedFile.name);
+      const ext = selectedFile.name.split('.').pop().toLowerCase();
+      
+      if (ext === 'docx') {
+        fetch(url)
+          .then(res => res.arrayBuffer())
+          .then(ab => mammoth.convertToHtml({ arrayBuffer: ab }))
+          .then(result => setDocHTML(result.value))
+          .catch(() => setDocHTML('Render Error'));
+      } else {
+        setDocHTML('');
+      }
+    }
+  }, [selectedFile, activeTab]);
 
   // --- RENDER: LOGIN/SIGNUP SCREEN ---
   if (!session) {
@@ -204,7 +289,7 @@ export default function App() {
       </div>
 
       {/* MAIN CONTENT AREA */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className={`flex-1 flex overflow-hidden ${(isResizingX || isResizingY) ? 'select-none' : ''}`}>
         
         {/* THE FILE GRID */}
         <div className="flex-1 flex flex-col overflow-hidden">
@@ -245,36 +330,72 @@ export default function App() {
           </div>
         </div>
 
-        {/* THE PREVIEW PANEL */}
+        {/* THE PREVIEW PANEL & X-AXIS RESIZER */}
         {selectedFile && (
-          <div className="w-96 border-l border-zinc-800 bg-zinc-900/50 flex flex-col flex-shrink-0">
-            <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-black/20">
-              <h3 className="font-semibold truncate pr-4 text-sm text-zinc-300">File Preview</h3>
-              <button onClick={() => setSelectedFile(null)} className="text-zinc-500 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto p-6 flex flex-col">
-              <div className="bg-black rounded-lg overflow-hidden border border-zinc-800 flex items-center justify-center mb-6 min-h-[250px]">
-                {activeTab === 'photo-drop' && <img src={getFileUrl(selectedFile.name)} alt={selectedFile.name} className="max-w-full h-auto object-contain" />}
-                {activeTab === 'video-drop' && <video src={getFileUrl(selectedFile.name)} controls className="w-full h-auto" />}
-                {activeTab === 'audio-drop' && <audio src={getFileUrl(selectedFile.name)} controls className="w-full mt-4" />}
-                {activeTab === 'doc-drop' && <div className="flex flex-col items-center text-zinc-500 py-12"><FileText className="w-16 h-16 mb-2 opacity-50" /><p className="text-xs">Preview unavailable for docs</p></div>}
-              </div>
+          <>
+            {/* X-AXIS RESIZER HANDLE */}
+            <div 
+              onMouseDown={() => setIsResizingX(true)} 
+              className="w-1.5 hover:w-2 bg-zinc-900 hover:bg-zinc-600 cursor-col-resize transition-all z-20 flex-shrink-0" 
+            />
 
-              <div className="space-y-4">
-                <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Filename</p><p className="text-sm font-medium break-all">{selectedFile.name}</p></div>
-                <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Size</p><p className="text-sm">{(selectedFile.metadata.size / 1024 / 1024).toFixed(2)} MB</p></div>
-                <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Uploaded</p><p className="text-sm">{new Date(selectedFile.created_at).toLocaleString()}</p></div>
-                <div className="pt-6 mt-auto">
-                  <a href={getFileUrl(selectedFile.name)} download={selectedFile.name} target="_blank" rel="noreferrer" className="w-full flex items-center justify-center space-x-2 bg-zinc-100 text-black py-3 rounded-lg font-bold hover:bg-white transition-colors">
-                    <Download className="w-5 h-5" /> <span>Download File</span>
-                  </a>
+            <div style={{ width: `${previewWidth}px` }} className="border-l border-zinc-800 bg-zinc-900/50 flex flex-col flex-shrink-0 relative">
+              <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-black/20">
+                <h3 className="font-semibold truncate pr-4 text-sm text-zinc-300">File Preview</h3>
+                <button onClick={() => setSelectedFile(null)} className="text-zinc-500 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-6 flex flex-col">
+                <div style={{ height: `${previewHeight}px` }} className="bg-black rounded-lg overflow-hidden border border-zinc-800 flex items-center justify-center mb-2">
+                  {activeTab === 'photo-drop' && <img src={getFileUrl(selectedFile.name)} alt={selectedFile.name} className="max-w-full h-full object-contain" />}
+                  {activeTab === 'video-drop' && <video src={getFileUrl(selectedFile.name)} controls className="w-full h-full" />}
+                  {activeTab === 'audio-drop' && <audio src={getFileUrl(selectedFile.name)} controls className="w-full mt-4" />}
+                  
+                  {/* MODIFIED: DOCUMENT PREVIEW LOGIC */}
+                  {activeTab === 'doc-drop' && (
+                    <div className="w-full h-full overflow-auto bg-white text-black">
+                      {selectedFile.name.toLowerCase().endsWith('.pdf') ? (
+                        <iframe src={getFileUrl(selectedFile.name)} className="w-full h-full border-none" />
+                      ) : docHTML ? (
+                        <div className="p-6 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: docHTML }} />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center h-full text-zinc-400 py-12">
+                          <FileText className="w-16 h-16 mb-2 opacity-30" />
+                          <p className="text-xs">Preview unavailable for this format</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Y-AXIS RESIZER HANDLE */}
+                <div 
+                  onMouseDown={() => setIsResizingY(true)} 
+                  className="h-6 w-full flex items-center justify-center cursor-row-resize hover:bg-zinc-800 transition-colors mb-4 rounded-lg text-zinc-600 hover:text-zinc-400"
+                >
+                  <GripHorizontal className="w-5 h-5" />
+                </div>
+
+                <div className="space-y-4">
+                  <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Filename</p><p className="text-sm font-medium break-all">{selectedFile.name}</p></div>
+                  <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Size</p><p className="text-sm">{(selectedFile.metadata.size / 1024 / 1024).toFixed(2)} MB</p></div>
+                  <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Uploaded</p><p className="text-sm">{new Date(selectedFile.created_at).toLocaleString()}</p></div>
+                  
+                  {/* MODIFIED: DOWNLOAD BUTTON TO TRIGGER BLOB */}
+                  <div className="pt-6 mt-auto flex space-x-3">
+                    <button onClick={() => triggerDownload(selectedFile.name)} className="flex-1 flex items-center justify-center space-x-2 bg-zinc-100 text-black py-3 rounded-lg font-bold hover:bg-white transition-colors">
+                      <Download className="w-5 h-5" /> <span>Download</span>
+                    </button>
+                    <button onClick={handleDelete} className="px-5 flex items-center justify-center bg-red-950/20 text-red-500 border border-red-900/50 rounded-lg hover:bg-red-900/40 transition-colors">
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          </>
         )}
       </div>
 
