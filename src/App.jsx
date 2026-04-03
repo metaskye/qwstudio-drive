@@ -5,6 +5,7 @@ import {
   Plus, X, Lock, Download, LogOut, Trash2, GripHorizontal 
 } from 'lucide-react';
 import mammoth from 'mammoth'; // Added mammoth for Word docs
+import FieldNotebook from './FieldNotebook';
 
 export default function App() {
   // --- AUTH STATE ---
@@ -28,8 +29,11 @@ export default function App() {
   const [isResizingX, setIsResizingX] = useState(false);
   const [isResizingY, setIsResizingY] = useState(false);
   
-  // --- ADDED: DOC PREVIEW STATE ---
+  // --- DOC PREVIEW STATE ---
   const [docHTML, setDocHTML] = useState('');
+
+  // --- SUITE ROUTING STATE ---
+  const [currentApp, setCurrentApp] = useState('drive');
 
   // --- AUTH LOGIC ---
   useEffect(() => {
@@ -168,7 +172,7 @@ export default function App() {
     return data.publicUrl;
   };
 
-  // --- ADDED: DIRECT DOWNLOAD LOGIC ---
+  // --- DIRECT DOWNLOAD LOGIC ---
   const triggerDownload = async (fileName) => {
     const url = getFileUrl(fileName);
     try {
@@ -186,7 +190,7 @@ export default function App() {
     }
   };
 
-  // --- ADDED: DOCUMENT PREVIEW RENDERER ---
+  // --- DOCUMENT PREVIEW RENDERER ---
   useEffect(() => {
     if (selectedFile && activeTab === 'doc-drop') {
       const url = getFileUrl(selectedFile.name);
@@ -211,7 +215,7 @@ export default function App() {
         <div className="max-w-sm w-full bg-black border border-zinc-800 p-8 space-y-6">
           <div className="flex justify-center"><Lock className="text-zinc-500 w-8 h-8" /></div>
           <div className="text-center space-y-2">
-            <h1 className="text-xl font-bold tracking-widest text-zinc-100 uppercase">Quantum Vault</h1>
+            <h1 className="text-xl font-bold tracking-widest text-zinc-100 uppercase">QW STUDIO SUITE</h1>
             <p className="text-xs text-zinc-500">Secure access required.</p>
           </div>
           
@@ -236,7 +240,7 @@ export default function App() {
             {authError && <p className="text-red-400 text-xs text-center">{authError}</p>}
             
             <button type="submit" className="w-full bg-zinc-100 text-black font-bold py-3 hover:bg-white transition-colors">
-              {isSignUp ? 'CREATE ACCOUNT' : 'ENTER DRIVE'}
+              {isSignUp ? 'CREATE ACCOUNT' : 'ENTER SUITE'}
             </button>
           </form>
 
@@ -250,154 +254,185 @@ export default function App() {
     );
   }
 
-  // --- RENDER: THE DASHBOARD ---
+  // --- RENDER: THE SUITE DASHBOARD ---
   return (
     <div className="flex h-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
       
-      {/* SIDEBAR */}
-      <div className="w-64 border-r border-zinc-800 bg-black flex flex-col flex-shrink-0">
-        <div className="p-6 flex flex-col h-full">
-          <h1 className="text-lg font-bold tracking-wider uppercase mb-8">QW Studio Drive</h1>
-          
-          <button onClick={() => setIsUploading(true)} className="w-full flex items-center justify-center space-x-2 bg-white text-black py-3 rounded-lg font-medium hover:bg-zinc-200 transition-colors mb-8">
-            <Plus className="w-5 h-5" />
-            <span>New Upload</span>
-          </button>
-
-          <div className="space-y-2 text-sm font-medium flex-1">
-            <button onClick={() => setActiveTab('photo-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'photo-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
-              <ImageIcon className="w-5 h-5" /> <span>Photos</span>
+      {/* 1. THE SUITE NAVIGATOR (Leftmost slim sidebar) */}
+      <div className="w-20 border-r border-zinc-900 bg-black flex flex-col items-center py-8 space-y-8 flex-shrink-0 z-50">
+         <div className="w-10 h-10 bg-zinc-100 rounded-sm flex items-center justify-center text-black font-black text-xs italic">QW</div>
+         
+         <div className="flex flex-col space-y-6 w-full px-4 mt-8">
+            <button 
+              onClick={() => setCurrentApp('drive')} 
+              className={`p-4 rounded-xl flex justify-center transition-all ${currentApp === 'drive' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-300'}`}
+              title="Quantum Drive"
+            >
+              <Folder className="w-6 h-6" />
             </button>
-            <button onClick={() => setActiveTab('video-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'video-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
-              <Film className="w-5 h-5" /> <span>Videos</span>
+            <button 
+              onClick={() => setCurrentApp('notebook')} 
+              className={`p-4 rounded-xl flex justify-center transition-all ${currentApp === 'notebook' ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-300'}`}
+              title="Field Notebook"
+            >
+              <FileText className="w-6 h-6" />
             </button>
-            <button onClick={() => setActiveTab('audio-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'audio-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
-              <Music className="w-5 h-5" /> <span>Audio</span>
-            </button>
-            <button onClick={() => setActiveTab('doc-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'doc-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
-              <FileText className="w-5 h-5" /> <span>Documents</span>
-            </button>
-          </div>
-
-          <div className="mt-auto border-t border-zinc-800 pt-4">
-            <p className="text-xs text-zinc-600 truncate mb-4 px-2">{session.user.email}</p>
-            <button onClick={handleLogout} className="w-full flex items-center space-x-3 px-4 py-2 rounded-lg text-sm font-medium text-red-400 hover:bg-zinc-900 transition-colors">
-              <LogOut className="w-5 h-5" /> <span>Disconnect</span>
-            </button>
-          </div>
-        </div>
+         </div>
       </div>
 
-      {/* MAIN CONTENT AREA */}
-      <div className={`flex-1 flex overflow-hidden ${(isResizingX || isResizingY) ? 'select-none' : ''}`}>
+      {/* 2. THE CONDITIONAL ROUTER */}
+      {currentApp === 'notebook' ? (
         
-        {/* THE FILE GRID */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="p-8 border-b border-zinc-800 flex justify-between items-center flex-shrink-0">
-            <h2 className="text-2xl font-semibold capitalize">
-              {activeTab === 'doc-drop' ? 'Documents' : activeTab.replace('-drop', 's')}
-            </h2>
-            <span className="text-sm text-zinc-500">{files.length} items</span>
-          </div>
+        /* RENDER THE NOTEBOOK */
+        <FieldNotebook session={session} onBack={() => setCurrentApp('drive')} />
+        
+      ) : (
 
-          <div className="flex-1 overflow-y-auto p-8">
-            {files.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-zinc-600">
-                <Folder className="w-16 h-16 mb-4 opacity-50" />
-                <p>This vault is currently empty.</p>
-              </div>
-            ) : (
-              <div className={`grid gap-6 ${selectedFile ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 md:grid-cols-4 lg:grid-cols-5'}`}>
-                {files.map((file) => (
-                  <div key={file.id} onClick={() => setSelectedFile(file)} className={`group border rounded-xl p-4 transition-colors cursor-pointer flex flex-col ${selectedFile?.name === file.name ? 'bg-zinc-800 border-zinc-400' : 'bg-zinc-900 border-zinc-800 hover:border-zinc-500'}`}>
-                    <div className="h-24 flex items-center justify-center text-zinc-700 group-hover:text-zinc-400 transition-colors overflow-hidden rounded-lg bg-black/50">
-                      {activeTab === 'photo-drop' ? (
-                         <img src={getFileUrl(file.name)} alt={file.name} className="object-cover w-full h-full opacity-70 group-hover:opacity-100 transition-opacity" />
-                      ) : (
-                        <>
-                          {activeTab === 'video-drop' && <Film className="w-10 h-10" />}
-                          {activeTab === 'audio-drop' && <Music className="w-10 h-10" />}
-                          {activeTab === 'doc-drop' && <FileText className="w-10 h-10" />}
-                        </>
-                      )}
-                    </div>
-                    <div className="mt-4 truncate text-sm font-medium">{file.name}</div>
-                    <div className="text-xs text-zinc-500 mt-1">{(file.metadata.size / 1024 / 1024).toFixed(2)} MB</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        /* RENDER THE EXISTING DRIVE */
+        <div className="flex-1 flex overflow-hidden">
+          
+          {/* DRIVE SIDEBAR */}
+          <div className="w-64 border-r border-zinc-800 bg-black flex flex-col flex-shrink-0">
+            <div className="p-6 flex flex-col h-full">
+              <h1 className="text-lg font-bold tracking-wider uppercase mb-8">QW Studio Drive</h1>
+              
+              <button onClick={() => setIsUploading(true)} className="w-full flex items-center justify-center space-x-2 bg-white text-black py-3 rounded-lg font-medium hover:bg-zinc-200 transition-colors mb-8">
+                <Plus className="w-5 h-5" />
+                <span>New Upload</span>
+              </button>
 
-        {/* THE PREVIEW PANEL & X-AXIS RESIZER */}
-        {selectedFile && (
-          <>
-            {/* X-AXIS RESIZER HANDLE */}
-            <div 
-              onMouseDown={() => setIsResizingX(true)} 
-              className="w-1.5 hover:w-2 bg-zinc-900 hover:bg-zinc-600 cursor-col-resize transition-all z-20 flex-shrink-0" 
-            />
-
-            <div style={{ width: `${previewWidth}px` }} className="border-l border-zinc-800 bg-zinc-900/50 flex flex-col flex-shrink-0 relative">
-              <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-black/20">
-                <h3 className="font-semibold truncate pr-4 text-sm text-zinc-300">File Preview</h3>
-                <button onClick={() => setSelectedFile(null)} className="text-zinc-500 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors">
-                  <X className="w-5 h-5" />
+              <div className="space-y-2 text-sm font-medium flex-1">
+                <button onClick={() => setActiveTab('photo-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'photo-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
+                  <ImageIcon className="w-5 h-5" /> <span>Photos</span>
+                </button>
+                <button onClick={() => setActiveTab('video-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'video-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
+                  <Film className="w-5 h-5" /> <span>Videos</span>
+                </button>
+                <button onClick={() => setActiveTab('audio-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'audio-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
+                  <Music className="w-5 h-5" /> <span>Audio</span>
+                </button>
+                <button onClick={() => setActiveTab('doc-drop')} className={`w-full flex items-center space-x-3 px-4 py-2 rounded-lg transition-colors ${activeTab === 'doc-drop' ? 'bg-zinc-800 text-white' : 'text-zinc-400 hover:bg-zinc-900'}`}>
+                  <FileText className="w-5 h-5" /> <span>Documents</span>
                 </button>
               </div>
-              
-              <div className="flex-1 overflow-y-auto p-6 flex flex-col">
-                <div style={{ height: `${previewHeight}px` }} className="bg-black rounded-lg overflow-hidden border border-zinc-800 flex items-center justify-center mb-2">
-                  {activeTab === 'photo-drop' && <img src={getFileUrl(selectedFile.name)} alt={selectedFile.name} className="max-w-full h-full object-contain" />}
-                  {activeTab === 'video-drop' && <video src={getFileUrl(selectedFile.name)} controls className="w-full h-full" />}
-                  {activeTab === 'audio-drop' && <audio src={getFileUrl(selectedFile.name)} controls className="w-full mt-4" />}
+
+              <div className="mt-auto border-t border-zinc-800 pt-4">
+                <p className="text-xs text-zinc-600 truncate mb-4 px-2">{session.user.email}</p>
+                <button onClick={handleLogout} className="w-full flex items-center space-x-3 px-4 py-2 rounded-lg text-sm font-medium text-red-400 hover:bg-zinc-900 transition-colors">
+                  <LogOut className="w-5 h-5" /> <span>Disconnect</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* DRIVE MAIN CONTENT AREA */}
+          <div className={`flex-1 flex overflow-hidden ${(isResizingX || isResizingY) ? 'select-none' : ''}`}>
+            
+            {/* THE FILE GRID */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="p-8 border-b border-zinc-800 flex justify-between items-center flex-shrink-0">
+                <h2 className="text-2xl font-semibold capitalize">
+                  {activeTab === 'doc-drop' ? 'Documents' : activeTab.replace('-drop', 's')}
+                </h2>
+                <span className="text-sm text-zinc-500">{files.length} items</span>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-8">
+                {files.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-zinc-600">
+                    <Folder className="w-16 h-16 mb-4 opacity-50" />
+                    <p>This vault is currently empty.</p>
+                  </div>
+                ) : (
+                  <div className={`grid gap-6 ${selectedFile ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 md:grid-cols-4 lg:grid-cols-5'}`}>
+                    {files.map((file) => (
+                      <div key={file.id} onClick={() => setSelectedFile(file)} className={`group border rounded-xl p-4 transition-colors cursor-pointer flex flex-col ${selectedFile?.name === file.name ? 'bg-zinc-800 border-zinc-400' : 'bg-zinc-900 border-zinc-800 hover:border-zinc-500'}`}>
+                        <div className="h-24 flex items-center justify-center text-zinc-700 group-hover:text-zinc-400 transition-colors overflow-hidden rounded-lg bg-black/50">
+                          {activeTab === 'photo-drop' ? (
+                             <img src={getFileUrl(file.name)} alt={file.name} className="object-cover w-full h-full opacity-70 group-hover:opacity-100 transition-opacity" />
+                          ) : (
+                            <>
+                              {activeTab === 'video-drop' && <Film className="w-10 h-10" />}
+                              {activeTab === 'audio-drop' && <Music className="w-10 h-10" />}
+                              {activeTab === 'doc-drop' && <FileText className="w-10 h-10" />}
+                            </>
+                          )}
+                        </div>
+                        <div className="mt-4 truncate text-sm font-medium">{file.name}</div>
+                        <div className="text-xs text-zinc-500 mt-1">{(file.metadata.size / 1024 / 1024).toFixed(2)} MB</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* THE PREVIEW PANEL & X-AXIS RESIZER */}
+            {selectedFile && (
+              <>
+                <div 
+                  onMouseDown={() => setIsResizingX(true)} 
+                  className="w-1.5 hover:w-2 bg-zinc-900 hover:bg-zinc-600 cursor-col-resize transition-all z-20 flex-shrink-0" 
+                />
+
+                <div style={{ width: `${previewWidth}px` }} className="border-l border-zinc-800 bg-zinc-900/50 flex flex-col flex-shrink-0 relative">
+                  <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-black/20">
+                    <h3 className="font-semibold truncate pr-4 text-sm text-zinc-300">File Preview</h3>
+                    <button onClick={() => setSelectedFile(null)} className="text-zinc-500 hover:text-white p-1 rounded-md hover:bg-zinc-800 transition-colors">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
                   
-                  {/* MODIFIED: DOCUMENT PREVIEW LOGIC */}
-                  {activeTab === 'doc-drop' && (
-                    <div className="w-full h-full overflow-auto bg-white text-black">
-                      {selectedFile.name.toLowerCase().endsWith('.pdf') ? (
-                        <iframe src={getFileUrl(selectedFile.name)} className="w-full h-full border-none" />
-                      ) : docHTML ? (
-                        <div className="p-6 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: docHTML }} />
-                      ) : (
-                        <div className="flex flex-col items-center justify-center h-full text-zinc-400 py-12">
-                          <FileText className="w-16 h-16 mb-2 opacity-30" />
-                          <p className="text-xs">Preview unavailable for this format</p>
+                  <div className="flex-1 overflow-y-auto p-6 flex flex-col">
+                    <div style={{ height: `${previewHeight}px` }} className="bg-black rounded-lg overflow-hidden border border-zinc-800 flex items-center justify-center mb-2">
+                      {activeTab === 'photo-drop' && <img src={getFileUrl(selectedFile.name)} alt={selectedFile.name} className="max-w-full h-full object-contain" />}
+                      {activeTab === 'video-drop' && <video src={getFileUrl(selectedFile.name)} controls className="w-full h-full" />}
+                      {activeTab === 'audio-drop' && <audio src={getFileUrl(selectedFile.name)} controls className="w-full mt-4" />}
+                      
+                      {activeTab === 'doc-drop' && (
+                        <div className="w-full h-full overflow-auto bg-white text-black">
+                          {selectedFile.name.toLowerCase().endsWith('.pdf') ? (
+                            <iframe src={getFileUrl(selectedFile.name)} className="w-full h-full border-none" />
+                          ) : docHTML ? (
+                            <div className="p-6 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: docHTML }} />
+                          ) : (
+                            <div className="flex flex-col items-center justify-center h-full text-zinc-400 py-12">
+                              <FileText className="w-16 h-16 mb-2 opacity-30" />
+                              <p className="text-xs">Preview unavailable for this format</p>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
-                </div>
 
-                {/* Y-AXIS RESIZER HANDLE */}
-                <div 
-                  onMouseDown={() => setIsResizingY(true)} 
-                  className="h-6 w-full flex items-center justify-center cursor-row-resize hover:bg-zinc-800 transition-colors mb-4 rounded-lg text-zinc-600 hover:text-zinc-400"
-                >
-                  <GripHorizontal className="w-5 h-5" />
-                </div>
+                    <div 
+                      onMouseDown={() => setIsResizingY(true)} 
+                      className="h-6 w-full flex items-center justify-center cursor-row-resize hover:bg-zinc-800 transition-colors mb-4 rounded-lg text-zinc-600 hover:text-zinc-400"
+                    >
+                      <GripHorizontal className="w-5 h-5" />
+                    </div>
 
-                <div className="space-y-4">
-                  <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Filename</p><p className="text-sm font-medium break-all">{selectedFile.name}</p></div>
-                  <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Size</p><p className="text-sm">{(selectedFile.metadata.size / 1024 / 1024).toFixed(2)} MB</p></div>
-                  <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Uploaded</p><p className="text-sm">{new Date(selectedFile.created_at).toLocaleString()}</p></div>
-                  
-                  {/* MODIFIED: DOWNLOAD BUTTON TO TRIGGER BLOB */}
-                  <div className="pt-6 mt-auto flex space-x-3">
-                    <button onClick={() => triggerDownload(selectedFile.name)} className="flex-1 flex items-center justify-center space-x-2 bg-zinc-100 text-black py-3 rounded-lg font-bold hover:bg-white transition-colors">
-                      <Download className="w-5 h-5" /> <span>Download</span>
-                    </button>
-                    <button onClick={handleDelete} className="px-5 flex items-center justify-center bg-red-950/20 text-red-500 border border-red-900/50 rounded-lg hover:bg-red-900/40 transition-colors">
-                      <Trash2 className="w-5 h-5" />
-                    </button>
+                    <div className="space-y-4">
+                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Filename</p><p className="text-sm font-medium break-all">{selectedFile.name}</p></div>
+                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Size</p><p className="text-sm">{(selectedFile.metadata.size / 1024 / 1024).toFixed(2)} MB</p></div>
+                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Uploaded</p><p className="text-sm">{new Date(selectedFile.created_at).toLocaleString()}</p></div>
+                      
+                      <div className="pt-6 mt-auto flex space-x-3">
+                        <button onClick={() => triggerDownload(selectedFile.name)} className="flex-1 flex items-center justify-center space-x-2 bg-zinc-100 text-black py-3 rounded-lg font-bold hover:bg-white transition-colors">
+                          <Download className="w-5 h-5" /> <span>Download</span>
+                        </button>
+                        <button onClick={handleDelete} className="px-5 flex items-center justify-center bg-red-950/20 text-red-500 border border-red-900/50 rounded-lg hover:bg-red-900/40 transition-colors">
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* UPLOAD MODAL */}
       {isUploading && (
