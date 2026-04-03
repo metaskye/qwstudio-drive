@@ -267,10 +267,17 @@ export default function App() {
   return (
     <div className="flex h-screen bg-zinc-950 text-zinc-100 font-sans overflow-hidden">
       
-      {/* 1. THE SUITE NAVIGATOR (Leftmost slim sidebar) */}
-      <div className="w-20 border-r border-zinc-900 bg-black flex flex-col items-center py-8 space-y-8 flex-shrink-0 z-50">
-         <div className="w-10 h-10 bg-zinc-100 rounded-sm flex items-center justify-center text-black font-black text-xs">QW</div>
-         
+      {/* 1. THE SUITE NAVIGATOR */}
+    <div className="w-20 border-r border-zinc-900 bg-black flex flex-col items-center py-8 space-y-8 flex-shrink-0 z-50">
+      {/* --- MODIFIED LOGO BLOCK --- */}
+      <div className="w-10 h-10 rounded-sm overflow-hidden flex items-center justify-center flex-shrink-0 bg-zinc-900">
+          <img 
+            src="/logo.png"
+            alt="Studio Logo" 
+            className="w-full h-full object-cover"
+          />
+      </div>
+
          <div className="flex flex-col space-y-6 w-full px-4 mt-8">
             <button 
               onClick={() => setCurrentApp('drive')} 
@@ -303,7 +310,7 @@ export default function App() {
           {/* DRIVE SIDEBAR */}
           <div className="w-64 border-r border-zinc-800 bg-black flex flex-col flex-shrink-0">
             <div className="p-6 flex flex-col h-full">
-              <h1 className="text-lg font-bold tracking-wider uppercase mb-8">QW STUDIO</h1>
+              <h1 className="text-lg font-bold tracking-wider uppercase mb-8 text-center w-full">QUANTUM WOMB STUDIO SUITE</h1>
               
               <button onClick={() => setIsUploading(true)} className="w-full flex items-center justify-center space-x-2 bg-white text-black py-3 rounded-lg font-medium hover:bg-zinc-200 transition-colors mb-8">
                 <Plus className="w-5 h-5" />
