@@ -29,8 +29,9 @@ export default function App() {
   const [isResizingX, setIsResizingX] = useState(false);
   const [isResizingY, setIsResizingY] = useState(false);
   
-  // --- DOC PREVIEW STATE ---
+// --- DOC PREVIEW STATE ---
   const [docHTML, setDocHTML] = useState('');
+  const [docText, setDocText] = useState(''); // Added for TXT files
 
   // --- SUITE ROUTING STATE ---
   const [currentApp, setCurrentApp] = useState('drive');
@@ -190,11 +191,15 @@ export default function App() {
     }
   };
 
-  // --- DOCUMENT PREVIEW RENDERER ---
+// --- DOCUMENT PREVIEW RENDERER ---
   useEffect(() => {
     if (selectedFile && activeTab === 'doc-drop') {
       const url = getFileUrl(selectedFile.name);
       const ext = selectedFile.name.split('.').pop().toLowerCase();
+      
+      // Reset states
+      setDocHTML('');
+      setDocText('');
       
       if (ext === 'docx') {
         fetch(url)
@@ -202,8 +207,12 @@ export default function App() {
           .then(ab => mammoth.convertToHtml({ arrayBuffer: ab }))
           .then(result => setDocHTML(result.value))
           .catch(() => setDocHTML('Render Error'));
-      } else {
-        setDocHTML('');
+      } else if (ext === 'txt') {
+        // --- ADDED: TXT FETCH LOGIC ---
+        fetch(url)
+          .then(res => res.text())
+          .then(text => setDocText(text))
+          .catch(() => setDocText('Error rendering text file.'));
       }
     }
   }, [selectedFile, activeTab]);
@@ -390,9 +399,12 @@ export default function App() {
                       {activeTab === 'audio-drop' && <audio src={getFileUrl(selectedFile.name)} controls className="w-full mt-4" />}
                       
                       {activeTab === 'doc-drop' && (
-                        <div className="w-full h-full overflow-auto bg-white text-black">
+                        <div className="w-full h-full overflow-auto bg-white text-black text-left">
                           {selectedFile.name.toLowerCase().endsWith('.pdf') ? (
                             <iframe src={getFileUrl(selectedFile.name)} className="w-full h-full border-none" />
+                          ) : selectedFile.name.toLowerCase().endsWith('.txt') ? (
+                            /* --- ADDED: TXT RENDER BLOCK --- */
+                            <pre className="p-6 text-sm font-mono whitespace-pre-wrap leading-relaxed text-zinc-900">{docText || 'Loading text...'}</pre>
                           ) : docHTML ? (
                             <div className="p-6 prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: docHTML }} />
                           ) : (
