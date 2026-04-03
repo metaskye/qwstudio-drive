@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
 import CryptoJS from 'crypto-js';
-import { Lock, FileText, Plus, Save, Trash2, ChevronLeft } from 'lucide-react';
+import { Lock, Plus, Save, Trash2, ChevronLeft, Download } from 'lucide-react';
 
 export default function FieldNotebook({ session, onBack }) {
   const [vaultKey, setVaultKey] = useState('');
@@ -15,6 +15,7 @@ export default function FieldNotebook({ session, onBack }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false); // Track export status
 
   // --- ZERO KNOWLEDGE CRYPTO LOGIC ---
   const encrypt = (text) => CryptoJS.AES.encrypt(text, vaultKey).toString();
@@ -26,7 +27,7 @@ export default function FieldNotebook({ session, onBack }) {
       if (!decrypted) throw new Error("Invalid Key");
       return decrypted;
     } catch (e) {
-      return null; // Return null if decryption fails (wrong key)
+      return null;
     }
   };
 
@@ -38,7 +39,6 @@ export default function FieldNotebook({ session, onBack }) {
       .order('updated_at', { ascending: false });
 
     if (!error && data) {
-      // Attempt to decrypt. If a note fails, the key is wrong.
       const decryptedNotes = data.map(note => {
         const decTitle = decrypt(note.encrypted_title);
         const decContent = decrypt(note.encrypted_content);
@@ -57,7 +57,7 @@ export default function FieldNotebook({ session, onBack }) {
     e.preventDefault();
     setKeyError('');
     try {
-      await fetchNotes(); // If fetchNotes doesn't throw, the key is valid for existing notes
+      await fetchNotes(); 
       setIsUnlocked(true);
     } catch (err) {
       setKeyError('INVALID DECRYPTION KEY');
@@ -73,12 +73,10 @@ export default function FieldNotebook({ session, onBack }) {
     const encContent = encrypt(content);
 
     if (activeNote?.id) {
-      // Update existing
       await supabase.from('secure_notes')
         .update({ encrypted_title: encTitle, encrypted_content: encContent, updated_at: new Date() })
         .eq('id', activeNote.id);
     } else {
-      // Create new
       const { data } = await supabase.from('secure_notes')
         .insert([{ user_id: session.user.id, encrypted_title: encTitle, encrypted_content: encContent }])
         .select();
@@ -106,6 +104,38 @@ export default function FieldNotebook({ session, onBack }) {
     setActiveNote(note);
     setTitle(note.title);
     setContent(note.content);
+  };
+
+  // --- MODIFIED: EXPORT DIRECTLY TO DRIVE (doc-drop) ---
+  const handleExport = async () => {
+    if (!title.trim() && !content.trim()) return;
+    setIsExporting(true);
+    
+    // Format the text for the output file
+    const exportData = `=========================================\nTITLE: ${title.toUpperCase()}\n=========================================\n\n${content}`;
+    
+    // Create a Blob to act as the file
+    const blob = new Blob([exportData], { type: 'text/plain' });
+    
+    // Clean up filename to prevent weird OS characters
+    const safeTitle = title.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'field_log';
+    const uniqueFileName = `${Date.now()}-${safeTitle}_export.txt`;
+    
+    // Push directly to the Quantum Drive (doc-drop bucket)
+    const { error } = await supabase.storage
+      .from('doc-drop')
+      .upload(uniqueFileName, blob, { contentType: 'text/plain' });
+
+    setIsExporting(false);
+
+    if (error) {
+      alert(`Export Failed: ${error.message}`);
+    } else {
+      // Small visual feedback without breaking the brutalist UI
+      const originalTitle = title;
+      setTitle('✓ EXPORTED TO DRIVE');
+      setTimeout(() => setTitle(originalTitle), 2000);
+    }
   };
 
   // --- UNLOCK GATE UI ---
@@ -142,7 +172,7 @@ export default function FieldNotebook({ session, onBack }) {
             <ChevronLeft className="w-3 h-3" /> <span>Drive</span>
           </button>
           <div className="flex justify-between items-end">
-            <h2 className="text-lg font-black tracking-tighter uppercase italic">FIELD NOTES</h2>
+            <h2 className="text-lg font-black tracking-tighter uppercase">FIELD NOTES</h2>
             <button onClick={createNewNote} className="text-zinc-500 hover:text-white transition-colors p-1 bg-zinc-900 hover:bg-zinc-800 rounded-md">
               <Plus className="w-4 h-4" />
             </button>
@@ -168,10 +198,28 @@ export default function FieldNotebook({ session, onBack }) {
       {/* EDITOR (RIGHT COLUMN) */}
       <div className="flex-1 flex flex-col bg-zinc-950 relative">
         <div className="px-10 py-6 flex justify-between items-center border-b border-zinc-900 bg-zinc-950/80 backdrop-blur-xl z-10">
-          <span className="text-[9px] font-black uppercase tracking-[0.4em] text-zinc-600">Secure Editor</span>
-          <button onClick={handleSave} className="flex items-center space-x-2 bg-zinc-100 text-black px-6 py-2.5 font-black uppercase text-[9px] tracking-[0.2em] hover:bg-white transition-all shadow-xl active:scale-95">
-            <Save className="w-3 h-3" /> <span>{isSaving ? 'Encrypting...' : 'Save Log'}</span>
-          </button>
+          <span className="text-[9px] font-black uppercase tracking-[0.4em] text-zinc-600">Secure Notebook</span>
+          
+          {/* ACTION BUTTONS ROW */}
+          <div className="flex items-center space-x-4">
+            
+            {/* EXPORT TO DRIVE BUTTON */}
+            <button 
+              onClick={handleExport} 
+              disabled={isExporting || (!title.trim() && !content.trim())}
+              className="flex items-center space-x-2 bg-transparent text-zinc-500 px-4 py-2.5 font-black uppercase text-[9px] tracking-[0.2em] hover:text-zinc-100 transition-all disabled:opacity-20"
+            >
+              <Download className="w-3 h-3" /> <span>{isExporting ? 'Uplinking...' : 'Export to Drive'}</span>
+            </button>
+            
+            {/* SAVE BUTTON */}
+            <button 
+              onClick={handleSave} 
+              className="flex items-center space-x-2 bg-zinc-100 text-black px-6 py-2.5 font-black uppercase text-[9px] tracking-[0.2em] hover:bg-white transition-all shadow-xl active:scale-95"
+            >
+              <Save className="w-3 h-3" /> <span>{isSaving ? 'Encrypting...' : 'Save'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-10 custom-scrollbar flex flex-col max-w-4xl mx-auto w-full">
