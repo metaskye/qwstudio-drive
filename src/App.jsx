@@ -221,6 +221,12 @@ export default function App() {
     }
   };
 
+// --- HELPERS ---
+  const getFileUrl = (fileName) => {
+    const { data } = supabase.storage.from(activeTab).getPublicUrl(fileName);
+    return data.publicUrl;
+  };
+
 // --- DOCUMENT PREVIEW RENDERER ---
   useEffect(() => {
     if (selectedFile && activeTab === 'doc-drop') {
@@ -405,7 +411,9 @@ export default function App() {
                           )}
                         </div>
                         <div className="mt-4 truncate text-sm font-medium">{file.name}</div>
-                        <div className="text-xs text-zinc-500 mt-1">{(file.metadata.size / 1024 / 1024).toFixed(2)} MB</div>
+                        <div className="text-xs text-zinc-500 mt-1">
+                          {file.metadata?.size ? (file.metadata.size / 1024 / 1024).toFixed(2) : '0.00'} MB
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -432,7 +440,14 @@ export default function App() {
                   <div className="flex-1 overflow-y-auto p-6 flex flex-col">
                     <div style={{ height: `${previewHeight}px` }} className="bg-black rounded-lg overflow-hidden border border-zinc-800 flex items-center justify-center mb-2">
                       {activeTab === 'photo-drop' && <img src={getFileUrl(selectedFile.name)} alt={selectedFile.name} className="max-w-full h-full object-contain" />}
-                      {activeTab === 'video-drop' && <video src={getFileUrl(selectedFile.name)} controls className="w-full h-full" />}
+                      {activeTab === 'video-drop' && (
+                        <video 
+                          src={getFileUrl(selectedFile.name)} 
+                          controls 
+                          preload="metadata" /* Prevents the browser from downloading the 4K file into RAM until you hit play */
+                          className="w-full h-full object-contain bg-black" 
+                        />
+                      )}
                       {activeTab === 'audio-drop' && <audio src={getFileUrl(selectedFile.name)} controls className="w-full mt-4" />}
                       
                       {activeTab === 'doc-drop' && (
@@ -463,8 +478,8 @@ export default function App() {
 
                     <div className="space-y-4">
                       <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Filename</p><p className="text-sm font-medium break-all">{selectedFile.name}</p></div>
-                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Size</p><p className="text-sm">{(selectedFile.metadata.size / 1024 / 1024).toFixed(2)} MB</p></div>
-                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Uploaded</p><p className="text-sm">{new Date(selectedFile.created_at).toLocaleString()}</p></div>
+                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Size</p><p className="text-sm">{selectedFile.metadata?.size ? (selectedFile.metadata.size / 1024 / 1024).toFixed(2) : 'Processing...'} MB</p></div>
+                      <div><p className="text-xs text-zinc-500 uppercase tracking-wider mb-1">Uploaded</p><p className="text-sm">{selectedFile.created_at ? new Date(selectedFile.created_at).toLocaleString() : 'Unknown'}</p></div>
                       
                       <div className="pt-6 mt-auto flex space-x-3">
                         <button onClick={() => triggerDownload(selectedFile.name)} className="flex-1 flex items-center justify-center space-x-2 bg-zinc-100 text-black py-3 rounded-lg font-bold hover:bg-white transition-colors">
