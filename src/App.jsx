@@ -306,11 +306,11 @@ export default function App() {
       {/* 1. THE SUITE NAVIGATOR */}
     <div className="w-20 border-r border-zinc-900 bg-black flex flex-col items-center py-8 space-y-8 flex-shrink-0 z-50">
       {/* --- MODIFIED LOGO BLOCK --- */}
-      <div className="w-10 h-10 rounded-sm overflow-hidden flex items-center justify-center flex-shrink-0 bg-zinc-900">
+      <div className="w-12 h-12 flex items-center justify-center flex-shrink-0">
           <img 
             src="/logo.png"
             alt="Studio Logo" 
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain"
           />
       </div>
 
