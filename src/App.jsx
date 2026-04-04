@@ -5,7 +5,8 @@ import {
   Plus, X, Lock, Download, LogOut, Trash2, GripHorizontal 
 } from 'lucide-react';
 import mammoth from 'mammoth'; // Added mammoth for Word docs
-import FieldNotebook from './FieldNotebook';
+import FieldNotebook from './FieldNotebook'; // Added the Field Notebook component
+import * as tus from 'tus-js-client'; // Added tus for resumable uploads
 
 export default function App() {
   // --- AUTH STATE ---
@@ -134,43 +135,72 @@ export default function App() {
     return 'doc-drop';
   };
 
-  // --- THE UPLOAD LOGIC ---
+  // --- THE UPLOAD LOGIC (TUS PROTOCOL) ---
   const handleUploadSubmit = async () => {
     if (!uploadFile) return;
     setIsUploading(true);
-    setStatusMessage('Encrypting & Uploading...');
+    setStatusMessage('Initializing TUS protocol...');
 
     const fileExt = uploadFile.name.split('.').pop().toLowerCase();
     const randomString = Math.random().toString(36).substring(2, 9);
     const uniqueFileName = `${Date.now()}-${randomString}.${fileExt}`;
     const targetBucket = getTargetBucket(uploadFile);
 
-    try {
-      const { error } = await supabase.storage
-        .from(targetBucket)
-        .upload(uniqueFileName, uploadFile, { upsert: false });
-
-      if (error) throw error;
-
-      setStatusMessage('Upload Complete!');
-      setUploadFile(null);
-      
-      setActiveTab(targetBucket); 
-      await fetchVaultFiles(targetBucket);
-      
-      setTimeout(() => {
-        setIsUploading(false);
-        setStatusMessage('');
-      }, 1500);
-
-    } catch (error) {
-      setStatusMessage(`Error: ${error.message}`);
+    // 1. Get the secure session token required by Supabase TUS
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      setStatusMessage('Auth Error: Please log in again.');
+      setIsUploading(false);
+      return;
     }
-  };
 
-  const getFileUrl = (fileName) => {
-    const { data } = supabase.storage.from(activeTab).getPublicUrl(fileName);
-    return data.publicUrl;
+    // 2. Configure the Resumable Upload
+    const upload = new tus.Upload(uploadFile, {
+      // NOTE: Make sure your env variable matches what you used in supabaseClient.js
+      endpoint: `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/upload/resumable`,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: {
+        authorization: `Bearer ${session.access_token}`,
+        'x-upsert': 'true', 
+      },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true, 
+      metadata: {
+        bucketName: targetBucket,
+        objectName: uniqueFileName,
+        contentType: uploadFile.type,
+      },
+      chunkSize: 6 * 1024 * 1024, // Supabase currently requires chunks to be exactly 6MB
+      onError: function(error) {
+        setStatusMessage(`Upload failed: ${error.message}`);
+        setTimeout(() => setIsUploading(false), 4000);
+      },
+      onProgress: function(bytesUploaded, bytesTotal) {
+        // This gives you a live percentage stream!
+        const percentage = ((bytesUploaded / bytesTotal) * 100).toFixed(1);
+        setStatusMessage(`Uploading... ${percentage}%`);
+      },
+      onSuccess: async function() {
+        setStatusMessage('Upload Complete!');
+        setUploadFile(null);
+        
+        setActiveTab(targetBucket); 
+        await fetchVaultFiles(targetBucket);
+        
+        setTimeout(() => {
+          setIsUploading(false);
+          setStatusMessage('');
+        }, 1500);
+      }
+    });
+
+    // 3. Check for previous interrupted uploads and resume if found
+    upload.findPreviousUploads().then(function (previousUploads) {
+      if (previousUploads.length) {
+        upload.resumeFromPreviousUpload(previousUploads[0]);
+      }
+      upload.start();
+    });
   };
 
   // --- DIRECT DOWNLOAD LOGIC ---
